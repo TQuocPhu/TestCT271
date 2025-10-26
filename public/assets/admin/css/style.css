@@ -1,0 +1,126 @@
+.row-user-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch; /* Đảm bảo các thẻ có chiều cao bằng nhau */
+}
+
+.profile_details {
+    display: flex;
+}
+
+.profile_view {
+    flex-grow: 1; /* Cho phép thẻ mở rộng để chiếm không gian còn lại */
+    display: flex;
+    flex-direction: column; /* Sắp xếp nội dung theo cột */
+}
+
+.profile-main-content {
+    flex-grow: 1; /* Mở rộng hết chiều cao còn lại (QUAN TRỌNG) */
+    display: flex; /* Bật Flexbox để .left và .right nằm cạnh nhau */
+    flex-wrap: wrap; /* Cho phép các phần tử con xuống dòng nếu cần */
+    padding: 10px 0; /* Thêm padding bên trong nếu muốn */
+}
+
+.profile-bottom {
+    /* Đảm bảo phần chứa nút luôn nằm ở dưới cùng, đẩy các phần tử khác lên trên */
+    margin-top: auto;
+}
+
+/* *********************
+* Categoty Manager
+************************ */
+/* add category */
+
+.disabled-form-panel {
+    opacity: 0.6 !important;
+    /* Giảm độ mờ để biểu thị trạng thái vô hiệu hóa */
+    cursor: not-allowed !important;
+    /* Thay đổi con trỏ chuột để biểu thị trạng thái vô hiệu hóa */
+    pointer-events: none !important;
+    /* Vô hiệu hóa tất cả các sự kiện chuột */
+}
+
+.custom-file-upload {
+    display: inline-block;
+    padding: 10px 15px;
+    background-color: rgb(86, 86, 254);
+    color: white;
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: bold;
+    margin: 10px 0;
+}
+
+.custom-file-upload:hover {
+    background-color: rgb(0, 0, 255);
+}
+
+#category-image,
+#product-images {
+    display: none;
+}
+.image-preview {
+    display: block;
+    margin-top: 10px;
+    padding: 5px;
+    max-width: 150px;
+    max-height: 150px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    object-fit: cover;
+}
+
+.image-preview-listproduct {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    width: 100%;
+    margin-top: 5px;
+}
+
+.category-image-input {
+    display: none;
+}
+
+.product-images {
+    display: none;
+}
+
+.preview-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.custom-badge {
+    padding: 8px 4px;
+    font-size: 10px;
+}
+
+.custom-message-top-nav {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    word-break: break-word;
+    white-space: unset !important;
+}
+
+.equal-height {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.equal-height > [class*='col-'] {
+  display: flex;
+  flex-direction: column;
+}
+
+.equal-height .x_panel {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+

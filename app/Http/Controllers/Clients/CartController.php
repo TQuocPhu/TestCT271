@@ -1,0 +1,235 @@
+<?php
+
+namespace App\Http\Controllers\Clients;
+
+use App\Http\Controllers\Controller;
+use App\Models\CartItem;
+use Illuminate\Http\Request;
+use App\Models\Product;
+use Illuminate\Support\Facades\Auth;
+
+class CartController extends Controller
+{
+    //thêm vào mini cart
+    public function addToCart(Request $request)
+    {
+        $request->merge(['quantity' => $request->quantity]);
+
+        $request->validate([
+            'product_id' => 'required|exists:products,id',
+            'quantity' => 'required|integer|min:1',
+        ]);
+
+        $product = Product::findOrFail($request->product_id);
+
+        if ($request->quantity > $product->stock) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Số lượng sản phẩm vượt quá tồn kho'
+            ], 400);
+        }
+
+        if (Auth::check()) { //nếu đã đăng nhập thì lưu vào db
+            $cartItem = CartItem::where('user_id', Auth::id())
+                ->where('product_id', $request->product_id)->first();
+
+            if ($cartItem) {
+                $cartItem->quantity += (int) $request->quantity;
+                $cartItem->save();
+            } else {
+                CartItem::create([
+                    'user_id' => Auth::id(),
+                    'product_id' => $request->product_id,
+                    'quantity' => $request->quantity,
+
+                ]);
+            }
+            $cartCount = CartItem::where('user_id', Auth::id())->count();
+        } else {
+            //nếu người dùng chưa đăng nhập thì lưu vào session
+            $cart = session()->get('cart', []);
+            if (isset($cart[$request->product_id])) {
+                $cart[$request->product_id]['quantity'] += (int) $request->quantity;
+            } else {
+                $cart[$request->product_id] = [
+                    'product_id' => $request->product_id,
+                    'name' => $product->name,
+                    'price' => $product->price,
+                    'quantity' => $request->quantity,
+                    'stock' => $product->stock,
+                    'image' => $product->images->first()->image ?? 'uploads/products/default_product_img.jpg',
+                ];
+            }
+            session()->put('cart', $cart);
+            $cartCount = count($cart);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Sản phẩm đã được thêm vào giỏ hàng',
+            'cart_count' => $cartCount,
+        ]);
+    }
+
+    //hiển thị mini cart
+    public function showMiniCart()
+    {
+        $cartItems = [];
+
+        if (Auth::check()) {
+            $cartItems = CartItem::with('product')->where('user_id', Auth::id())->get();
+        } else {
+            $cartItems = session('cart', []);
+        }
+        return response()->json(
+            [
+                'status' => true,
+                'html' => view('clients.components.includes.mini_cart', compact('cartItems'))->render(),
+            ]
+        );
+    }
+
+    //xóa sản phẩm trong mini cart
+    public function removeFromMiniCart(Request $request)
+    {
+        $request->validate([
+            'product_id' => 'required'
+        ]);
+
+        if (Auth::check()) { //nếu đã đăng nhập thì xoa vào db
+            CartItem::where('user_id', Auth::id())->where('product_id', $request->product_id)->delete();
+            $cartCount = CartItem::where('user_id', Auth::id())->count();
+        } else {
+            //nếu người dùng chưa đăng nhập thì xoa vào session
+            $cart = session()->get('cart', []);
+            unset($cart[$request->product_id]);
+            session()->put('cart', $cart);
+            $cartCount = count($cart);
+        }
+
+        return response()->json([
+            'status' => true,
+            'cart_count' => $cartCount,
+        ]);
+    }
+
+    //xem trang giỏ hàng
+    public function viewCart()
+    {
+        if (Auth::check()) { //nếu đã đăng nhập lấy giỏ hàng từ db
+            $cartItems = CartItem::where('user_id', Auth::id())->with('product')->get()->map(function ($item) {
+                return [
+                    'product_id' => $item->product->id,
+                    'name' => $item->product->name,
+                    'price' => $item->product->price,
+                    'quantity' => $item->quantity,
+                    'stock' => $item->product->stock,
+                    'image' => $item->product->images->first()->image ?? 'uploads/products/default_product_img.jpg',
+                ];
+            })->toArray();
+        } else {
+            //nếu người dùng chưa đăng nhập lấy giỏ hàng từ session
+            $cartItems = session()->get('cart', []);
+        }
+
+        return view('clients.pages.cart', compact('cartItems'));
+    }
+
+    //cập nhật số lượng sản phẩm trong trang giỏ hàng
+    public function updateCart(Request $request)
+    {
+        $productId = $request->product_id;
+        $quantity = $request->quantity;
+
+        if (Auth::check()) { //nếu đã đăng nhập cập nhật giỏ hàng từ db
+            $cartItems = CartItem::where('user_id', Auth::id())->where('product_id', $productId)->first();
+
+            if (!$cartItems) {
+                return response()->json([
+                    'error' => 'Sản phẩm không tồn tại trong giỏ hàng'
+                ], 404);
+            }
+
+            $product = Product::find($productId);
+
+            if ($quantity > $product->stock) {
+                return response()->json([
+                    'error' => 'Số lượng vượt quá tồn kho'
+                ], 404);
+            }
+
+            $cartItems->quantity = $quantity;
+            $cartItems->save();
+        } else {
+            //nếu người dùng chưa đăng nhập cập nhật giỏ hàng từ session
+            $cart = session()->get('cart', []);
+
+            if (!isset($cart[$productId])) {
+                return response()->json([
+                    'error' => 'Sản phẩm không tồn tại trong giỏ hàng'
+                ], 404);
+            }
+
+            $product = Product::find($productId);
+
+            if ($quantity > $product->stock) {
+                return response()->json([
+                    'error' => 'Số lượng vượt quá tồn kho'
+                ], 404);
+            }
+
+            $cart[$productId]['quantity'] = $quantity;
+            session()->put('cart', $cart);
+        }
+
+        //Tính lại tổng tiền
+        $subTotal = $quantity * $product->price;
+        $total = $this->calculateCartTotal();
+        $grandTotal = $total + 25000;
+
+        return response()->json([
+            'quantity' => $quantity,
+            'subTotal' => number_format($subTotal, 0, ',', '.'),
+            'total' => number_format($total, 0, ',', '.'),
+            'grandTotal' => number_format($grandTotal, 0, ',', '.'),
+        ]);
+    }
+
+    //xóa sản phẩm trong giỏ hàng trong trang giỏ hàng
+    public function removeCartItemFromDetailCart(Request $request)
+    {
+        $productId = $request->product_id;
+
+        if (Auth::check()) {
+            $cartItems = CartItem::where('user_id', Auth::id())->where('product_id', $productId)->delete();
+
+        } else {
+            $cart = session()->get('cart', []);
+            unset($cart[$productId]);
+            session()->put('cart', $cart);
+        }
+
+        //Tính lại tổng tiền
+        $total = $this->calculateCartTotal();
+        $grandTotal = $total + 25000;
+
+        return response()->json([
+            'total' => number_format($total, 0, ',', '.'),
+            'grandTotal' => number_format($grandTotal, 0, ',', '.'),
+        ]);
+    }
+
+    //hàm tính tiền
+    function calculateCartTotal()
+    {
+        if (Auth::check()) { //nếu đã đăng nhập cập nhật giỏ hàng từ db
+            return CartItem::where('user_id', Auth::id())->with('product')->get()->sum(fn($item) => $item->quantity * $item->product->price);
+        } else {
+            //nếu người dùng chưa đăng nhập cập nhật giỏ hàng từ session
+            $cart = session()->get('cart', []);
+            return collect($cart)->sum(fn($item) => $item['quantity'] * $item['price']);
+        }
+    }
+
+    
+}
